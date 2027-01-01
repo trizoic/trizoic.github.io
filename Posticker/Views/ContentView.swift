@@ -114,12 +114,7 @@ struct ContentView: View {
                         get: { model.photoScale },
                         set: { model.photoScale = model.clampScale($0) }
                     ),
-                    in: EditorModel.minScale...EditorModel.maxScale,
-                    onEditingChanged: { editing in
-                        if !editing {
-                            refreshShareFile()
-                        }
-                    }
+                    in: EditorModel.minScale...EditorModel.maxScale
                 ) {
                     Text("缩放")
                 } minimumValueLabel: {
@@ -130,6 +125,10 @@ struct ContentView: View {
                     Text("4×")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                } onEditingChanged: { editing in
+                    if !editing {
+                        refreshShareFile()
+                    }
                 }
 
                 Button {
