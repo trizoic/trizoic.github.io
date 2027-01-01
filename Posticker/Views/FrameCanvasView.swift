@@ -15,13 +15,16 @@ struct FrameCanvasView: View {
     let photoScale: CGFloat
     let photoOffset: CGSize
     var showsShadow: Bool = true
+    var fillsCanvas: Bool = true
 
     var body: some View {
         GeometryReader { proxy in
             let canvas = proxy.size
-            let frame = FrameLayout.fittedFrame(in: canvas, style: style)
+            let frame = FrameLayout.fittedFrame(in: canvas, style: style, padding: fillsCanvas ? 22 : 28)
             ZStack {
-                canvasBackground.color
+                if fillsCanvas {
+                    canvasBackground.color
+                }
                 framedPhoto(size: frame.size)
                     .shadow(
                         color: showsShadow ? Color.black.opacity(0.18) : .clear,

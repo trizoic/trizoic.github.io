@@ -8,21 +8,37 @@ struct ContentView: View {
     @State private var model = EditorModel()
     @State private var pickerItem: PhotosPickerItem?
     @State private var shareFile: PNGShareFile?
+    @State private var selectedTool: EditorTool = .frames
     @State private var dragStart: CGSize = .zero
     @State private var scaleStart: CGFloat = 1
     @State private var isDragging = false
     @State private var isScaling = false
+    @Namespace private var glassNamespace
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
+                ambientBackdrop
                 canvas
-                ScrollView {
-                    EditorControlsView(model: model)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 4)
+                    .padding(.bottom, 268)
+
+                VStack(spacing: 10) {
+                    zoomCapsule
+                    EditorControlsView(
+                        model: model,
+                        selectedTool: $selectedTool,
+                        namespace: glassNamespace,
+                        onExportSave: {
+                            Task { await saveToPhotos() }
+                        }
+                    )
                 }
-                .frame(maxHeight: 320)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemBackground))
             .navigationTitle("贴纸邮局")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -40,6 +56,20 @@ struct ContentView: View {
         }
     }
 
+    private var ambientBackdrop: some View {
+        ZStack {
+            Color(.systemBackground)
+            Image(uiImage: model.displayImage)
+                .resizable()
+                .scaledToFill()
+                .blur(radius: 42)
+                .opacity(0.55)
+            model.canvasBackground.color.opacity(0.42)
+        }
+        .ignoresSafeArea()
+        .clipped()
+    }
+
     private var canvas: some View {
         FrameCanvasView(
             image: model.displayImage,
@@ -53,7 +83,8 @@ struct ContentView: View {
             showInnerBorder: model.showInnerBorder,
             perforationStyle: model.perforationStyle,
             photoScale: model.photoScale,
-            photoOffset: model.photoOffset
+            photoOffset: model.photoOffset,
+            fillsCanvas: false
         )
         .contentShape(Rectangle())
         .gesture(canvasGestures)
@@ -61,14 +92,61 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                 model.resetTransform()
             }
+            refreshShareFile()
         }
         .overlay(alignment: .bottom) {
             Text("拖动或双指缩放照片，双击复位")
                 .font(.caption2)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 10)
+                .postickerGlassCapsule()
+                .padding(.bottom, 8)
+        }
+    }
+
+    private var zoomCapsule: some View {
+        PostickerGlassContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "minus.magnifyingglass")
+                    .foregroundStyle(.secondary)
+                Slider(
+                    value: Binding(
+                        get: { model.photoScale },
+                        set: { model.photoScale = model.clampScale($0) }
+                    ),
+                    in: EditorModel.minScale...EditorModel.maxScale,
+                    onEditingChanged: { editing in
+                        if !editing {
+                            refreshShareFile()
+                        }
+                    }
+                ) {
+                    Text("缩放")
+                } minimumValueLabel: {
+                    Text("1×")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } maximumValueLabel: {
+                    Text("4×")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        model.resetTransform()
+                    }
+                    refreshShareFile()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .postickerGlassButton()
+                .accessibilityLabel("复位")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .postickerGlassCapsule(interactive: true)
+            .postickerGlassEffectID("zoom-capsule", in: glassNamespace)
         }
     }
 
@@ -108,16 +186,18 @@ struct ContentView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             PhotosPicker(selection: $pickerItem, matching: .images) {
-                Label("导入", systemImage: "photo.on.rectangle")
+                Label("选择照片", systemImage: "photo.on.rectangle")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
-                Task { await saveToPhotos() }
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                    model.resetTransform()
+                }
+                refreshShareFile()
             } label: {
-                Label("保存", systemImage: "square.and.arrow.down")
+                Label("复位", systemImage: "arrow.counterclockwise")
             }
-            .disabled(model.isBusy)
 
             if let shareFile {
                 ShareLink(
@@ -130,6 +210,13 @@ struct ContentView: View {
                 Label("分享", systemImage: "square.and.arrow.up")
                     .foregroundStyle(.secondary)
             }
+
+            Button {
+                Task { await saveToPhotos() }
+            } label: {
+                Label("保存", systemImage: "square.and.arrow.down")
+            }
+            .disabled(model.isBusy)
         }
     }
 
@@ -140,7 +227,7 @@ struct ContentView: View {
                 .font(.footnote.weight(.medium))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: Capsule())
+                .postickerGlassCapsule()
                 .padding(.top, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
         }

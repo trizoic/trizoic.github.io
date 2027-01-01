@@ -27,6 +27,7 @@
 - 纸张颜色与画布背景预设
 - 复古滤镜（Core Image，预览与导出一致）：原图、暖调胶片、复古褪色、黑白纪实、拍立得暖色、轻柔颗粒 / 暗角
 - `ImageRenderer` 以 3x 导出，保存到相册，并用系统分享面板分享
+- 界面遵循 Apple 原生设计：`NavigationStack` 工具栏、分段工具切换、缩放滑杆；在 iOS 26 上使用系统 Liquid Glass（`GlassEffectContainer`、`.glassEffect`、`.buttonStyle(.glass)`），iOS 17–18 回退到材质与 bordered 按钮
 
 ## 项目结构
 
