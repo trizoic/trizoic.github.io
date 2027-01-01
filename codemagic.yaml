@@ -1,0 +1,63 @@
+workflows:
+  posticker-ios:
+    name: 贴纸邮局 Posticker iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        BUNDLE_ID: com.posticker.app
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Pick an available iPhone simulator
+        script: |
+          DEST=$(python3 - <<'PY'
+          import json, subprocess, sys
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(raw)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and "iPhone" in device.get("name", ""):
+                      candidates.append(device["name"])
+          if not candidates:
+              sys.stderr.write("No available iPhone simulator found\n")
+              sys.exit(1)
+          preferred = [name for name in candidates if name.startswith("iPhone 16")]
+          print(preferred[0] if preferred else candidates[0])
+          PY
+          )
+          echo "DEST=$DEST" >> $CM_ENV
+      - name: Build and test
+        script: |
+          xcodebuild \
+            -scheme Posticker \
+            -destination "platform=iOS Simulator,name=$DEST" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build test
+      - name: Build unsigned device app
+        script: |
+          xcodebuild \
+            -scheme Posticker \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA
+        script: |
+          chmod +x scripts/package-unsigned-ipa.sh
+          mkdir -p build/ios/ipa
+          scripts/package-unsigned-ipa.sh \
+            build/Build/Products/Release-iphoneos/Posticker.app \
+            build/ios/ipa/Posticker-unsigned.ipa
+    artifacts:
+      - build/ios/ipa/*.ipa

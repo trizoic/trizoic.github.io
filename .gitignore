@@ -1,4 +1,21 @@
-react-src/node_modules/
-react-src/dist/
-react-src/.vite/
+# Xcode / XcodeGen
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+Payload/
 
+# SwiftPM
+.build/
+.swiftpm/
+
+# macOS
+.DS_Store
+*.swp
+
+# CI
+*.xcresult
